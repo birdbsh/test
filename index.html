@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>할 일 리스트</title>
+<style>
+  :root {
+    --bg: #f5f5f4; --card: #ffffff; --text: #1c1917; --muted: #78716c;
+    --line: #e7e5e4; --accent: #2563eb; --danger: #dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; --danger: #f87171; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    display: flex; justify-content: center; padding: 48px 16px;
+  }
+  main { width: 100%; max-width: 520px; }
+  h1 { font-size: 28px; margin: 0 0 20px; }
+  form { display: flex; gap: 8px; margin-bottom: 16px; }
+  input[type=text] {
+    flex: 1; padding: 12px 14px; font-size: 16px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--text);
+  }
+  input[type=text]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
+  .add { padding: 0 18px; background: var(--accent); color: #fff; font-weight: 600; }
+  .filters { display: flex; gap: 6px; margin-bottom: 12px; }
+  .filters button { padding: 6px 12px; background: transparent; color: var(--muted); font-size: 14px; }
+  .filters button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+  ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
+  li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
+  li:first-child { border-top: none; }
+  li input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; flex: none; }
+  li .text { flex: 1; font-size: 16px; word-break: break-word; cursor: text; }
+  li.done .text { color: var(--muted); text-decoration: line-through; }
+  li .edit { flex: 1; padding: 4px 8px; font-size: 16px; }
+  li .del { background: transparent; color: var(--muted); font-size: 18px; padding: 2px 8px; opacity: 0; }
+  li:hover .del, li .del:focus { opacity: 1; }
+  li .del:hover { color: var(--danger); }
+  @media (hover: none) { li .del { opacity: 1; } }
+  .empty { padding: 32px; text-align: center; color: var(--muted); }
+  footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: 14px; }
+  footer button { background: transparent; color: var(--muted); font-size: 14px; padding: 4px 8px; }
+  footer button:hover { color: var(--danger); }
+  .hint { margin-top: 24px; color: var(--muted); font-size: 13px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>할 일 리스트</h1>
+
+  <form id="form">
+    <input id="new" type="text" placeholder="할 일을 적고 Enter" autocomplete="off" autofocus>
+    <button class="add" type="submit">추가</button>
+  </form>
+
+  <div class="filters">
+    <button data-f="all" class="on">전체</button>
+    <button data-f="active">해야 할 일</button>
+    <button data-f="done">완료</button>
+  </div>
+
+  <ul id="list"></ul>
+
+  <footer>
+    <span id="count"></span>
+    <button id="clear">완료한 일 지우기</button>
+  </footer>
+
+  <p class="hint">글자를 더블클릭하면 고칠 수 있어요 · 적은 내용은 이 브라우저에 자동 저장돼요</p>
+</main>
+
+<script>
+  const KEY = 'todo-list';
+  let todos = JSON.parse(localStorage.getItem(KEY) || '[]');
+  let filter = 'all';
+
+  const $ = (s) => document.querySelector(s);
+  const save = () => localStorage.setItem(KEY, JSON.stringify(todos));
+
+  function render() {
+    const list = $('#list');
+    list.innerHTML = '';
+    const shown = todos.filter(t => filter === 'all' || (filter === 'done' ? t.done : !t.done));
+
+    if (shown.length === 0) {
+      const msg = { all: '아직 할 일이 없어요', active: '남은 할 일이 없어요 🎉', done: '완료한 일이 없어요' }[filter];
+      list.innerHTML = `<li class="empty">${msg}</li>`;
+    }
+
+    for (const t of shown) {
+      const li = document.createElement('li');
+      if (t.done) li.className = 'done';
+
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = t.done;
+      box.onchange = () => { t.done = box.checked; save(); render(); };
+
+      const text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = t.text;
+      text.ondblclick = () => startEdit(li, text, t);
+
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '✕';
+      del.title = '삭제';
+      del.onclick = () => { todos = todos.filter(x => x !== t); save(); render(); };
+
+      li.append(box, text, del);
+      list.append(li);
+    }
+
+    const left = todos.filter(t => !t.done).length;
+    $('#count').textContent = `남은 일 ${left}개 / 전체 ${todos.length}개`;
+    $('#clear').style.visibility = todos.some(t => t.done) ? 'visible' : 'hidden';
+  }
+
+  function startEdit(li, span, t) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'edit';
+    input.value = t.text;
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+    let finished = false;
+    const finish = (keep) => {
+      if (finished) return;
+      finished = true;
+      const v = input.value.trim();
+      if (keep && v) t.text = v;
+      if (keep && !v) todos = todos.filter(x => x !== t);
+      save(); render();
+    };
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter') finish(true);
+      if (e.key === 'Escape') finish(false);
+    };
+    input.onblur = () => finish(true);
+  }
+
+  $('#form').onsubmit = (e) => {
+    e.preventDefault();
+    const v = $('#new').value.trim();
+    if (!v) return;
+    todos.push({ text: v, done: false });
+    $('#new').value = '';
+    save(); render();
+  };
+
+  document.querySelectorAll('.filters button').forEach(b => {
+    b.onclick = () => {
+      filter = b.dataset.f;
+      document.querySelectorAll('.filters button').forEach(x => x.classList.toggle('on', x === b));
+      render();
+    };
+  });
+
+  $('#clear').onclick = () => { todos = todos.filter(t => !t.done); save(); render(); };
+
+  render();
+</script>
+</body>
+</html>
