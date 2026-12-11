@@ -1,4 +1,10 @@
-// Firebase 설정값을 넣는 곳이에요.
-// 비어 있으면(null) 할 일은 각자 자기 브라우저에만 저장돼요.
-// 설정값을 넣으면 모든 사람이 같은 목록을 함께 써요.
-export const firebaseConfig = null;
+// Firebase 설정값이에요. (비밀번호가 아니라 원래 공개되는 값이에요)
+// null로 바꾸면 할 일이 각자 자기 브라우저에만 저장돼요.
+export const firebaseConfig = {
+  apiKey: "AIzaSyDOnlIzl7Ywxk8U7GCNoQi-pU3rYcC-J9E",
+  authDomain: "birdsh-2a776.firebaseapp.com",
+  projectId: "birdsh-2a776",
+  storageBucket: "birdsh-2a776.firebasestorage.app",
+  messagingSenderId: "640063014102",
+  appId: "1:640063014102:web:3f0890388a19a1685ef577"
+};
