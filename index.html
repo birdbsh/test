@@ -4,75 +4,187 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>할 일 리스트</title>
+<meta name="description" content="모두가 함께 쓰는 할 일 리스트">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
 <style>
+  /* palette white-mint-tiles · type epilogue (+ Pretendard for Hangul) · radius soft */
   :root {
-    --bg: #f5f5f4; --card: #ffffff; --text: #1c1917; --muted: #78716c;
-    --line: #e7e5e4; --accent: #2563eb; --danger: #dc2626;
+    --bg: #ffffff; --surface: #f3f3f3; --card: #ffffff; --ink: #232323; --muted: #6b6b6b;
+    --line: #e6e6e6; --accent: #a1ffcb; --accent-ink: #0f3d24; --accent-deep: #1f8a52;
+    --danger: #d23b3b;
+    --r-s: 10px; --r-m: 14px; --r-l: 20px;
+    --sans: "Epilogue", "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --ease: cubic-bezier(.2, .7, .2, 1);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #1c1917; --card: #292524; --text: #f5f5f4; --muted: #a8a29e; --line: #44403c; --accent: #60a5fa; --danger: #f87171; }
+    :root {
+      --bg: #141514; --surface: #1d1f1e; --card: #1d1f1e; --ink: #f0f0ee; --muted: #9a9d9b;
+      --line: #2c2f2d; --accent: #a1ffcb; --accent-ink: #0f3d24; --accent-deep: #a1ffcb; --danger: #ff7b7b;
+    }
   }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-    display: flex; justify-content: center; padding: 48px 16px;
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 16px; line-height: 1.5; letter-spacing: -0.01em;
+    display: flex; justify-content: center; padding: clamp(40px, 9vh, 96px) 20px 64px;
   }
-  main { width: 100%; max-width: 520px; }
-  h1 { font-size: 28px; margin: 0 0 20px; }
-  form { display: flex; gap: 8px; margin-bottom: 16px; }
+  main { width: 100%; max-width: 560px; }
+
+  /* load entrance, once */
+  .enter { animation: rise .7s var(--ease) both; }
+  .enter:nth-child(2) { animation-delay: .06s; } .enter:nth-child(3) { animation-delay: .12s; }
+  .enter:nth-child(4) { animation-delay: .18s; } .enter:nth-child(5) { animation-delay: .24s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+  /* header */
+  .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+  .date { font-size: 14px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #mode {
+    display: inline-flex; align-items: center; gap: 8px; margin: 0;
+    font-size: 13px; font-weight: 500; color: var(--muted);
+    padding: 6px 12px 6px 10px; background: var(--surface); border-radius: 999px;
+  }
+  #mode::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  #mode.live::before { background: #2bd47d; box-shadow: 0 0 0 0 rgba(43,212,125,.5); animation: ping 2.8s infinite; }
+  @keyframes ping { 70% { box-shadow: 0 0 0 7px rgba(43,212,125,0); } 100% { box-shadow: 0 0 0 0 rgba(43,212,125,0); } }
+  h1 {
+    font-size: clamp(40px, 9vw, 64px); font-weight: 500; line-height: 1.02; letter-spacing: -0.045em;
+    margin: 0 0 8px;
+  }
+  h1 .num { font-family: var(--mono); font-weight: 400; font-size: .5em; letter-spacing: -0.02em; color: var(--muted); vertical-align: .55em; margin-left: 6px; }
+
+  /* progress */
+  .progress { display: flex; align-items: center; gap: 12px; margin: 0 0 28px; }
+  .bar { flex: 1; height: 6px; background: var(--surface); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .6s var(--ease); }
+  @media (prefers-color-scheme: light) { .bar i { background: #5fe39c; } }
+  #pct { font-family: var(--mono); font-size: 13px; color: var(--muted); min-width: 4ch; text-align: right; }
+
+  /* add form */
+  form {
+    display: flex; gap: 8px; padding: 8px; margin-bottom: 20px;
+    background: var(--surface); border-radius: var(--r-l);
+    transition: box-shadow .2s var(--ease);
+  }
+  form:focus-within { box-shadow: 0 0 0 2px var(--ink); }
   input[type=text] {
-    flex: 1; padding: 12px 14px; font-size: 16px; border: 1px solid var(--line);
-    border-radius: 10px; background: var(--card); color: var(--text);
+    flex: 1; min-width: 0; padding: 12px 12px; font: inherit; font-size: 17px;
+    border: none; background: transparent; color: var(--ink); outline: none;
   }
-  input[type=text]:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  button { font: inherit; cursor: pointer; border: none; border-radius: 10px; }
-  .add { padding: 0 18px; background: var(--accent); color: #fff; font-weight: 600; }
-  .filters { display: flex; gap: 6px; margin-bottom: 12px; }
-  .filters button { padding: 6px 12px; background: transparent; color: var(--muted); font-size: 14px; }
-  .filters button.on { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
-  ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); overflow: hidden; }
-  li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
-  li:first-child { border-top: none; }
-  li input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; flex: none; }
-  li .text { flex: 1; font-size: 16px; word-break: break-word; cursor: text; }
-  li.done .text { color: var(--muted); text-decoration: line-through; }
-  li .edit { flex: 1; padding: 4px 8px; font-size: 16px; }
-  li .del { background: transparent; color: var(--muted); font-size: 18px; padding: 2px 8px; opacity: 0; }
-  li:hover .del, li .del:focus { opacity: 1; }
-  li .del:hover { color: var(--danger); }
-  @media (hover: none) { li .del { opacity: 1; } }
-  .empty { padding: 32px; text-align: center; color: var(--muted); }
-  footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: 14px; }
-  footer button { background: transparent; color: var(--muted); font-size: 14px; padding: 4px 8px; }
-  footer button:hover { color: var(--danger); }
-  .hint { margin-top: 24px; color: var(--muted); font-size: 13px; text-align: center; }
+  input::placeholder { color: var(--muted); }
+  button { font: inherit; cursor: pointer; border: none; color: inherit; background: none; }
+  .add {
+    padding: 0 22px; min-height: 48px; border-radius: var(--r-m);
+    background: var(--accent); color: var(--accent-ink); font-weight: 600;
+    transition: transform .15s var(--ease), filter .15s var(--ease);
+  }
+  .add:hover { transform: translateY(-1px); filter: brightness(.96); }
+  .add:active { transform: translateY(1px) scale(.98); }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  /* filters: segmented */
+  .filters { display: inline-flex; gap: 2px; padding: 4px; margin-bottom: 14px; background: var(--surface); border-radius: var(--r-m); }
+  .filters button {
+    padding: 8px 14px; min-height: 36px; border-radius: var(--r-s); font-size: 14px; font-weight: 500; color: var(--muted);
+    transition: background .2s var(--ease), color .2s var(--ease);
+  }
+  .filters button:hover { color: var(--ink); }
+  .filters button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--line); }
+
+  /* list */
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  li {
+    display: flex; align-items: center; gap: 14px; padding: 14px 12px 14px 16px; min-height: 60px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r-m);
+    transition: transform .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease);
+    animation: pop .35s var(--ease) both;
+  }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px); } }
+  li:not(.empty):hover { transform: translateY(-2px); border-color: transparent; box-shadow: 0 6px 20px -8px rgba(0,0,0,.18), 0 0 0 1px var(--line); }
+  li input[type=checkbox] {
+    appearance: none; -webkit-appearance: none; flex: none; margin: 0; cursor: pointer;
+    width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid #c4c4c4; display: grid; place-items: center;
+    transition: background .2s var(--ease), border-color .2s var(--ease), transform .15s var(--ease);
+  }
+  li input[type=checkbox]:hover { border-color: var(--accent-deep); }
+  li input[type=checkbox]:active { transform: scale(.9); }
+  li input[type=checkbox]::after {
+    content: ""; width: 6px; height: 11px; border: solid var(--accent-ink); border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg) scale(0); transition: transform .2s var(--ease);
+  }
+  li input[type=checkbox]:checked { background: var(--accent); border-color: var(--accent); }
+  li input[type=checkbox]:checked::after { transform: translateY(-1px) rotate(45deg) scale(1); }
+  li .text { flex: 1; font-size: 16px; word-break: break-word; cursor: text; transition: color .2s var(--ease); }
+  li.done .text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted); }
+  li .edit { flex: 1; min-width: 0; padding: 6px 10px; font: inherit; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--surface); color: var(--ink); outline: none; }
+  li .del {
+    width: 36px; height: 36px; border-radius: var(--r-s); color: var(--muted); font-size: 15px; opacity: 0;
+    transition: opacity .15s, background .15s, color .15s;
+  }
+  li:hover .del, li .del:focus-visible { opacity: 1; }
+  li .del:hover { background: var(--surface); color: var(--danger); }
+  @media (hover: none) { li .del { opacity: .7; } }
+  li.empty {
+    justify-content: center; min-height: 140px; color: var(--muted); font-size: 15px;
+    background: transparent; border: 1.5px dashed var(--line);
+  }
+
+  footer { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; min-height: 40px; }
+  #count { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #clear { padding: 8px 12px; min-height: 40px; border-radius: var(--r-s); font-size: 14px; color: var(--muted); transition: background .15s, color .15s; }
+  #clear:hover { background: var(--surface); color: var(--danger); }
+  .hint { margin: 28px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+
+  @media (max-width: 480px) {
+    .add { padding: 0 16px; }
+    .filters { display: flex; } .filters button { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>할 일 리스트</h1>
+  <div class="top enter">
+    <span class="date" id="date"></span>
+    <p id="mode"></p>
+  </div>
 
-  <form id="form">
-    <input id="new" type="text" placeholder="할 일을 적고 Enter" autocomplete="off" autofocus>
+  <h1 class="enter">할 일<span class="num" id="num"></span></h1>
+
+  <div class="progress enter" aria-hidden="true">
+    <div class="bar"><i id="bar"></i></div>
+    <span id="pct">0%</span>
+  </div>
+
+  <form id="form" class="enter">
+    <input id="new" type="text" placeholder="무엇을 해야 하나요?" autocomplete="off" autofocus aria-label="새 할 일">
     <button class="add" type="submit">추가</button>
   </form>
 
-  <div class="filters">
-    <button data-f="all" class="on">전체</button>
-    <button data-f="active">해야 할 일</button>
-    <button data-f="done">완료</button>
+  <div class="enter">
+    <div class="filters" role="group" aria-label="보기">
+      <button data-f="all" class="on">전체</button>
+      <button data-f="active">해야 할 일</button>
+      <button data-f="done">완료</button>
+    </div>
+
+    <ul id="list"></ul>
+
+    <footer>
+      <span id="count"></span>
+      <button id="clear">완료한 일 지우기</button>
+    </footer>
+
+    <p class="hint">글자를 더블클릭하면 고칠 수 있어요</p>
   </div>
-
-  <ul id="list"></ul>
-
-  <footer>
-    <span id="count"></span>
-    <button id="clear">완료한 일 지우기</button>
-  </footer>
-
-  <p class="hint">글자를 더블클릭하면 고칠 수 있어요</p>
-  <p class="hint" id="mode"></p>
 </main>
 
 <script type="module">
@@ -161,6 +273,10 @@
     const left = todos.filter(t => !t.done).length;
     $('#count').textContent = `남은 일 ${left}개 / 전체 ${todos.length}개`;
     $('#clear').style.visibility = todos.some(t => t.done) ? 'visible' : 'hidden';
+    const pct = todos.length ? Math.round((todos.length - left) / todos.length * 100) : 0;
+    $('#bar').style.width = pct + '%';
+    $('#pct').textContent = pct + '%';
+    $('#num').textContent = todos.length ? left : '';
   }
 
   function startEdit(span, t) {
@@ -207,7 +323,10 @@
   $('#clear').onclick = () => store.remove(todos.filter(t => t.done).map(t => t.id));
 
   store = firebaseConfig ? await sharedStore(firebaseConfig) : localStore();
-  $('#mode').textContent = store.label;
+  $('#mode').textContent = firebaseConfig ? '함께 쓰는 중' : '이 브라우저에만 저장';
+  $('#mode').title = store.label;
+  $('#mode').classList.toggle('live', !!firebaseConfig);
+  $('#date').textContent = new Date().toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
   store.start();
 </script>
 </body>
