@@ -71,16 +71,58 @@
     <button id="clear">완료한 일 지우기</button>
   </footer>
 
-  <p class="hint">글자를 더블클릭하면 고칠 수 있어요 · 적은 내용은 이 브라우저에 자동 저장돼요</p>
+  <p class="hint">글자를 더블클릭하면 고칠 수 있어요</p>
+  <p class="hint" id="mode"></p>
 </main>
 
-<script>
-  const KEY = 'todo-list';
-  let todos = JSON.parse(localStorage.getItem(KEY) || '[]');
-  let filter = 'all';
+<script type="module">
+  import { firebaseConfig } from './firebase-config.js';
 
   const $ = (s) => document.querySelector(s);
-  const save = () => localStorage.setItem(KEY, JSON.stringify(todos));
+  let todos = [];          // [{ id, text, done }]
+  let filter = 'all';
+  let store;               // 저장 방식: 공유(Firebase) 또는 이 브라우저(localStorage)
+
+  // ---- 저장 방식 1: 이 브라우저에만 저장 (Firebase 설정 전) ----
+  function localStore() {
+    const KEY = 'todo-list';
+    let list = JSON.parse(localStorage.getItem(KEY) || '[]')
+      .map((t, i) => ({ id: t.id || String(Date.now() + i), text: t.text, done: t.done }));
+    const save = () => { localStorage.setItem(KEY, JSON.stringify(list)); todos = [...list]; render(); };
+    return {
+      label: '지금은 이 브라우저에만 저장돼요 (공유 설정 전)',
+      start() { save(); },
+      add(text) { list.push({ id: String(Date.now()), text, done: false }); save(); },
+      update(id, data) { list = list.map(t => t.id === id ? { ...t, ...data } : t); save(); },
+      remove(ids) { list = list.filter(t => !ids.includes(t.id)); save(); },
+    };
+  }
+
+  // ---- 저장 방식 2: 모두와 공유 (Firebase) ----
+  async function sharedStore(config) {
+    const V = '10.12.2';
+    const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
+    const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
+    const db = fs.getFirestore(initializeApp(config));
+    const col = fs.collection(db, 'todos');
+    const fail = (e) => { console.error(e); alert('저장하지 못했어요. 잠시 뒤 다시 해주세요.'); };
+    return {
+      label: '모든 사람과 같은 목록을 함께 쓰고 있어요',
+      start() {
+        fs.onSnapshot(fs.query(col, fs.orderBy('createdAt')), snap => {
+          todos = snap.docs.map(d => ({ id: d.id, text: d.data().text, done: d.data().done }));
+          render();
+        }, e => { console.error(e); $('#mode').textContent = '목록을 불러오지 못했어요. 새로고침해 주세요.'; });
+      },
+      add(text) { fs.addDoc(col, { text, done: false, createdAt: fs.serverTimestamp() }).catch(fail); },
+      update(id, data) { fs.updateDoc(fs.doc(col, id), data).catch(fail); },
+      remove(ids) {
+        const batch = fs.writeBatch(db);
+        ids.forEach(id => batch.delete(fs.doc(col, id)));
+        batch.commit().catch(fail);
+      },
+    };
+  }
 
   function render() {
     const list = $('#list');
@@ -99,18 +141,18 @@
       const box = document.createElement('input');
       box.type = 'checkbox';
       box.checked = t.done;
-      box.onchange = () => { t.done = box.checked; save(); render(); };
+      box.onchange = () => store.update(t.id, { done: box.checked });
 
       const text = document.createElement('span');
       text.className = 'text';
       text.textContent = t.text;
-      text.ondblclick = () => startEdit(li, text, t);
+      text.ondblclick = () => startEdit(text, t);
 
       const del = document.createElement('button');
       del.className = 'del';
       del.textContent = '✕';
       del.title = '삭제';
-      del.onclick = () => { todos = todos.filter(x => x !== t); save(); render(); };
+      del.onclick = () => store.remove([t.id]);
 
       li.append(box, text, del);
       list.append(li);
@@ -121,10 +163,11 @@
     $('#clear').style.visibility = todos.some(t => t.done) ? 'visible' : 'hidden';
   }
 
-  function startEdit(li, span, t) {
+  function startEdit(span, t) {
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'edit';
+    input.maxLength = 200;
     input.value = t.text;
     span.replaceWith(input);
     input.focus();
@@ -134,9 +177,8 @@
       if (finished) return;
       finished = true;
       const v = input.value.trim();
-      if (keep && v) t.text = v;
-      if (keep && !v) todos = todos.filter(x => x !== t);
-      save(); render();
+      if (!keep || v === t.text) return render();
+      if (v) store.update(t.id, { text: v }); else store.remove([t.id]);
     };
     input.onkeydown = (e) => {
       if (e.key === 'Enter') finish(true);
@@ -145,13 +187,13 @@
     input.onblur = () => finish(true);
   }
 
+  $('#new').maxLength = 200;
   $('#form').onsubmit = (e) => {
     e.preventDefault();
     const v = $('#new').value.trim();
     if (!v) return;
-    todos.push({ text: v, done: false });
+    store.add(v);
     $('#new').value = '';
-    save(); render();
   };
 
   document.querySelectorAll('.filters button').forEach(b => {
@@ -162,9 +204,11 @@
     };
   });
 
-  $('#clear').onclick = () => { todos = todos.filter(t => !t.done); save(); render(); };
+  $('#clear').onclick = () => store.remove(todos.filter(t => t.done).map(t => t.id));
 
-  render();
+  store = firebaseConfig ? await sharedStore(firebaseConfig) : localStore();
+  $('#mode').textContent = store.label;
+  store.start();
 </script>
 </body>
 </html>

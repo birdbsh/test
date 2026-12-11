@@ -1,0 +1,20 @@
+rules_version = '2';
+// Firebase 콘솔 > Firestore Database > 규칙(Rules) 탭에 붙여넣는 내용이에요.
+// 누구나 할 일을 보고, 추가하고, 체크하고, 지울 수 있어요.
+// 대신 정해진 모양(글자 200자 이하)이 아닌 데이터는 막아요.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /todos/{id} {
+      allow read: if true;
+      allow delete: if true;
+      allow create: if request.resource.data.keys().hasOnly(['text', 'done', 'createdAt'])
+                    && validTodo(request.resource.data)
+                    && request.resource.data.createdAt == request.time;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'done'])
+                    && validTodo(request.resource.data);
+    }
+    function validTodo(d) {
+      return d.text is string && d.text.size() > 0 && d.text.size() <= 200 && d.done is bool;
+    }
+  }
+}
